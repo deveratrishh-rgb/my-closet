@@ -275,7 +275,8 @@ const autoName=o=>(o.occ||'Outfit')+' '+new Date().toLocaleDateString('en-AU',{d
 async function markWorn(o){const t=today();o.worn=[...(o.worn||[]).filter(d=>d!==t),t];if(outfits.some(x=>x.id===o.id))await put('outfits',o);for(const id of o.items){const i=byId(id);if(i){i.worn=[...(i.worn||[]).filter(d=>d!==t),t];await put('items',i)}}}
 
 /* ---------- suggestions (worked out on the phone) ---------- */
-let sw={wx:'mild',rain:false,occ:'Casual',seed:0,res:null,live:''};
+let sw={wx:'mild',rain:false,occ:'Casual',seed:0,res:null,live:'',note:'',busy:false,src:''};
+let AI=null;
 const WANT={hot:[1],warm:[1,2],mild:[1,2,3],cold:[2,3]};
 function daysSince(d){if(!d)return 99;return Math.round((new Date(today())-new Date(d))/864e5)}
 function suggest(){const{wx,rain,occ}=sw;
@@ -313,16 +314,48 @@ function rSuggest(){const v=$('#view');
  v.innerHTML=`<div class="wx"><h2>What's the weather?</h2><div class="scroll" id="w">${WX.map(([k,l,d])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${sw.wx===k}">${l} <span class="note">${d}</span></button>`).join('')}</div>
  <div class="row" style="margin-top:10px"><button type="button" class="chip" id="rn" aria-pressed="${sw.rain}">Rain likely</button>${settings.liveWx&&!inClaude?`<button type="button" class="chip" id="lw">Check today's forecast</button>`:''}</div>${sw.live?`<p class="note" style="margin:8px 0 0">${esc(sw.live)}</p>`:''}</div>
  <label class="f">Where are you going?</label><div class="scroll" id="o">${chips(OCC.map(x=>[x,x]),[sw.occ],'v')}</div>
- <button class="btn acc block" type="button" id="go" style="margin-top:16px">${sw.res?'Show me others':'Suggest outfits'}</button>
+ ${AI?`<label class="f" for="nt">Anything else about today? <span class="note">optional</span></label><input type="text" id="nt" maxlength="140" placeholder="e.g. rooftop dinner, lots of walking" value="${esc(sw.note)}">
+ <button class="btn acc block" type="button" id="ai" style="margin-top:16px"${sw.busy?' disabled':''}>${sw.busy?'Asking Claude…':sw.res&&sw.src==='ai'?'Ask Claude again':'Ask Claude for outfits'}</button>
+ <button class="btn ghost block" type="button" id="go" style="margin-top:8px">Quick picks without Claude</button>
+ <p class="note" style="margin:8px 0 0">Claude only sees your pieces' names, types, colours and tags, plus the weather and plan you pick. Never your photos.</p>`:`<button class="btn acc block" type="button" id="go" style="margin-top:16px">${sw.res?'Show me others':'Suggest outfits'}</button>`}
  <div class="sug" id="sg">${(sw.res||[]).map((r,k)=>`<article>${board(r.items)}<p class="why">${esc(r.why)}</p><div class="row"><button class="btn ghost" type="button" data-try="${k}" style="flex:1">Try on</button><button class="btn ghost" type="button" data-save="${k}" style="flex:1">Save</button><button class="btn" type="button" data-wear="${k}" style="flex:1">Wear today</button></div></article>`).join('')}${sw.res&&!sw.res.length?'<p class="note">Nothing fits that yet. Try tagging more pieces for this occasion.</p>':''}</div>`;
  v.querySelectorAll('#w [data-v]').forEach(b=>b.onclick=()=>{sw.wx=b.dataset.v;sw.res=null;rSuggest()});
  $('#rn').onclick=()=>{sw.rain=!sw.rain;sw.res=null;rSuggest()};
  v.querySelectorAll('#o [data-v]').forEach(b=>b.onclick=()=>{sw.occ=b.dataset.v;sw.res=null;rSuggest()});
- $('#go').onclick=()=>{sw.res=suggest();rSuggest();setTimeout(()=>$('#sg')?.scrollIntoView({behavior:'smooth',block:'start'}),50)};
+ $('#go').onclick=()=>{sw.res=suggest();sw.src='rules';rSuggest();setTimeout(()=>$('#sg')?.scrollIntoView({behavior:'smooth',block:'start'}),50)};
+ if($('#nt'))$('#nt').oninput=e=>{sw.note=e.target.value};
+ if($('#ai'))$('#ai').onclick=askClaude;
  if($('#lw'))$('#lw').onclick=liveWeather;
  v.querySelectorAll('[data-try]').forEach(b=>b.onclick=()=>{look=sw.res[+b.dataset.try].items;go('me')});
  v.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{const r=sw.res[+b.dataset.save];buildOutfit(null,{items:r.items,occ:sw.occ,wx:sw.wx+(sw.rain?'+rain':'')})});
  v.querySelectorAll('[data-wear]').forEach(b=>b.onclick=async()=>{const r=sw.res[+b.dataset.wear];await markWorn({id:'_',items:r.items});toast('Have a good day. Marked as worn.')})}
+
+/* Claude picks: only on the private Claude page. Sends text about pieces, never photos. */
+async function askClaude(){if(!AI||sw.busy)return;
+ const pick=items.filter(i=>CAT[i.cat]);if(!pick.some(i=>['top','bottom','dress'].includes(i.cat)))return toast('Add some tops and bottoms, or a dress, first');
+ const ref=new Map();const list=pick.map((i,k)=>{const r='p'+(k+1);ref.set(r,i.id);const d=daysSince((i.worn||[]).slice(-1)[0]);
+  return `${r} | ${CAT[i.cat]} | ${String(i.name||'').slice(0,60)} | colour: ${i.color} | warmth: ${['','light','medium','warm'][i.warmth]||'any'} | occasions: ${(i.occ&&i.occ.length)?i.occ.join(', '):'any'}${i.rain?' | good in rain':''} | ${d>=99?'not worn yet':'last worn '+d+' days ago'}`});
+ const w=WX.find(x=>x[0]===sw.wx);
+ const prompt=`You are a friendly stylist. Put together up to 3 different outfits using ONLY the pieces listed below, by their ids.
+Rules: each outfit has either one dress/one-piece, or one top and one bottom. Add at most one jacket/coat, one pair of shoes, one bag and one accessory. Never use two pieces of the same type except none. Suit the weather and the plan. Prefer pieces not worn recently. Keep colours working together.
+Weather: ${w?w[1]+' ('+w[2]+')':sw.wx}${sw.rain?', rain likely':''}.
+Plan: ${sw.occ}${sw.note.trim()?'. Extra: '+sw.note.trim().slice(0,140):''}.
+Pieces (id | type | name | details):
+${list.join('\n')}
+Answer with JSON only, no other text: {"outfits":[{"items":["p1","p2"],"why":"one short friendly sentence on why it works, no more than 25 words"}]}`;
+ sw.busy=true;rSuggest();
+ try{let v;if(typeof AI.json==='function')v=await AI.json(prompt,{modelTier:'default'});else{const r=await AI(prompt,{modelTier:'default'});const t=r.text||'';v=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
+  const out=[];for(const o of (v&&v.outfits)||[]){const ids=[...new Set((o.items||[]).map(x=>ref.get(String(x).trim())).filter(Boolean))];
+   const cats=ids.map(id=>byId(id).cat);if(!(cats.includes('dress')||cats.includes('top')||cats.includes('bottom')))continue;
+   const seenC=new Set(),keep=[];for(const id of ids){const c=byId(id).cat;if(seenC.has(c))continue;if(c==='dress'&&(seenC.has('top')||seenC.has('bottom')))continue;if((c==='top'||c==='bottom')&&seenC.has('dress'))continue;seenC.add(c);keep.push(id)}
+   const kc=keep.map(id=>byId(id).cat),hasT=pick.some(i=>i.cat==='top'),hasB=pick.some(i=>i.cat==='bottom');
+   if(!kc.includes('dress')&&((hasT&&!kc.includes('top'))||(hasB&&!kc.includes('bottom'))))continue;
+   out.push({items:keep,why:String(o.why||'Picked by Claude.').slice(0,200)});if(out.length===3)break}
+  if(!out.length)throw {code:'empty'};
+  sw.res=out;sw.src='ai'}
+ catch(e){const c=e&&e.code;if(c==='not_granted'){AI=null;toast('Claude picks are off here, so here are quick picks')}else if(c==='rate_limited')toast('Claude is busy right now, so here are quick picks');else if(c==='declined'||c==='aborted')toast('Not asked. Here are quick picks');else toast('Claude couldn\'t answer, so here are quick picks');
+  sw.res=suggest();sw.src='rules'}
+ sw.busy=false;if(tab==='suggest'){rSuggest();setTimeout(()=>$('#sg')?.scrollIntoView({behavior:'smooth',block:'start'}),50)}}
 
 /* optional live weather: off unless turned on in Backup > Weather */
 async function liveWeather(){if(!settings.place)return toast('Add your suburb in the Backup tab first');
@@ -336,7 +369,7 @@ async function liveWeather(){if(!settings.place)return toast('Add your suburb in
 /* ---------- backup ---------- */
 function rMore(){const v=$('#view');const n=items.length,m=outfits.length;
  v.innerHTML=`<section class="more">
- <p>${n} piece${n===1?'':'s'}, ${m} outfit${m===1?'':'s'}${Object.values(avatar).some(Boolean)?' and your avatar photos':''}, stored only in Safari on this phone. Nothing is uploaded anywhere.</p><p class="note" id="st"></p>
+ <p>${n} piece${n===1?'':'s'}, ${m} outfit${m===1?'':'s'}${Object.values(avatar).some(Boolean)?' and your avatar photos':''}, ${inClaude?'stored only in this browser. Claude picks send only piece names and details, never photos.':'stored only in Safari on this phone. Nothing is uploaded anywhere.'}</p><p class="note" id="st"></p>
  <h2>Back up</h2><p>If you clear Safari's website data, or delete this app from your Home Screen, the closet is erased. Save a backup file now and then, for example to Files on your iPhone.</p>
  <button class="btn acc block" type="button" id="bk">Save a backup file</button>
  <h2>Restore</h2><p>Load a backup file. Pieces and outfits in it are added back; nothing here is deleted.</p>
@@ -427,7 +460,7 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.datas
 $('#fab').onclick=()=>tab==='outfits'?(items.length?buildOutfit():toast('Add pieces first')):editItem();
 (async()=>{try{db=await openDB();items=await all('items');outfits=await all('outfits');settings={...settings,...(await kvGet('settings')||{})};avatar=(await kvGet('avatar'))||{};look=(await kvGet('look'))||[]}catch(e){$('#view').innerHTML='<div class="empty"><h2>Storage is turned off</h2><p>This browser won\'t let the app save anything. In Safari, turn off Private Browsing and try again.</p></div>';return}
  go('closet')})();
-if(inClaude)setTimeout(()=>{dlP=window.claude.use('downloads').catch(()=>null)},0);
+if(inClaude)setTimeout(()=>{dlP=window.claude.use('downloads').catch(()=>null);window.claude.use('sample').then(a=>{AI=a||null;if(AI&&tab==='suggest')render()}).catch(()=>{})},0);
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>

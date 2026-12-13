@@ -7,13 +7,13 @@
 <meta name="claude:search" content="A private wardrobe app for a phone. You add photos of your clothes, tag each piece, build outfits on a board and get outfit suggestions for the weather and the occasion. Everything is kept on the device. Similar to a digital closet or outfit planner.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Closet">
-<meta name="theme-color" content="#f4d4cc">
+<meta name="theme-color" content="#344a63">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2eeee);--soft:light-dark(#6b6362,#b9b0af);--field:light-dark(#f4d4cc,#3b2326);--tile:light-dark(#f7f4f3,#1e1b1b);--line:light-dark(#e6dedc,#332d2d);--acc:light-dark(#c2185b,#ff7aa6);--on:light-dark(#fff,#1a0d12)}
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#12161b);--ink:light-dark(#1d2733,#ece8e1);--soft:light-dark(#5f6b78,#a7b1bd);--field:light-dark(#344a63,#26364a);--fink:#f4efe6;--tile:light-dark(#eef1f4,#1b222b);--line:light-dark(#dde2e8,#2b3542);--acc:light-dark(#344a63,#9fb4cc);--on:light-dark(#f4efe6,#12161b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -23,8 +23,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 header{background:var(--field);padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;position:sticky;top:0;z-index:5}
-header h1{font-size:32px}
-header p{margin:2px 0 0;color:var(--soft);font-size:14px}
+header{color:var(--fink)}header h1{font-size:32px;font-weight:500;letter-spacing:.01em}
+header p{margin:2px 0 0;color:var(--fink);opacity:.75;font-size:14px}
 main{padding:14px 16px calc(96px + env(safe-area-inset-bottom));max-width:900px;margin:0 auto}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
 nav.tabs button{background:none;border:0;padding:8px 0 10px;font-size:12px;color:var(--soft);display:grid;justify-items:center;gap:2px;min-height:56px}
@@ -36,12 +36,12 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1
 .chip{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip[aria-pressed=true] .note{color:inherit;opacity:.75}
-.btn{border:0;border-radius:12px;padding:12px 18px;min-height:46px;background:var(--ink);color:var(--bg);font-weight:600}
+.btn{border:0;border-radius:10px;letter-spacing:.01em;padding:12px 18px;min-height:46px;background:var(--ink);color:var(--bg);font-weight:600}
 .btn.acc{background:var(--acc);color:var(--on)}
 .btn.ghost{background:var(--tile);color:var(--ink)}
 .btn.danger{background:none;color:#d33;border:1px solid currentColor}
 .btn.block{width:100%}
-.fab{position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;border-radius:999px;padding:14px 22px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.fab{position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;border-radius:999px;padding:14px 22px;box-shadow:0 6px 20px rgba(20,30,45,.22)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:14px}
 .card{background:none;border:0;padding:0;text-align:left}
 .card .ph{aspect-ratio:3/4;border-radius:14px;background:var(--tile);display:grid;place-items:center;overflow:hidden}
@@ -84,7 +84,7 @@ label.f{display:block;font-size:14px;color:var(--soft);margin:16px 0 6px}
 .sug{margin-top:18px;display:grid;gap:22px}
 .sug article{display:grid;gap:10px}
 .sug .why{font-size:14px;color:var(--soft);margin:0}
-.wx{background:var(--field);border-radius:16px;padding:14px;margin-bottom:6px}
+.wx{background:var(--tile);border-radius:16px;padding:14px;margin-bottom:6px}
 .wx h2{font-size:22px;margin-bottom:10px}
 .toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:40;font-size:15px;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}

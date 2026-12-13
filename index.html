@@ -35,6 +35,7 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1
 .scroll::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] .note{color:inherit;opacity:.75}
 .btn{border:0;border-radius:12px;padding:12px 18px;min-height:46px;background:var(--ink);color:var(--bg);font-weight:600}
 .btn.acc{background:var(--acc);color:var(--on)}
 .btn.ghost{background:var(--tile);color:var(--ink)}
@@ -313,7 +314,7 @@ function rSuggest(){const v=$('#view');
  <div class="row" style="margin-top:10px"><button type="button" class="chip" id="rn" aria-pressed="${sw.rain}">Rain likely</button>${settings.liveWx&&!inClaude?`<button type="button" class="chip" id="lw">Check today's forecast</button>`:''}</div>${sw.live?`<p class="note" style="margin:8px 0 0">${esc(sw.live)}</p>`:''}</div>
  <label class="f">Where are you going?</label><div class="scroll" id="o">${chips(OCC.map(x=>[x,x]),[sw.occ],'v')}</div>
  <button class="btn acc block" type="button" id="go" style="margin-top:16px">${sw.res?'Show me others':'Suggest outfits'}</button>
- <div class="sug" id="sg">${(sw.res||[]).map((r,k)=>`<article>${board(r.items)}<p class="why">${esc(r.why)}</p><div class="row"><button class="btn ghost" type="button" data-try="${k}" style="flex:1">Try on</button><button class="btn ghost" type="button" data-save="${k}" style="flex:1">Save</button><button class="btn" type="button" data-wear="${k}" style="flex:1">Wear this today</button></div></article>`).join('')}${sw.res&&!sw.res.length?'<p class="note">Nothing fits that yet. Try tagging more pieces for this occasion.</p>':''}</div>`;
+ <div class="sug" id="sg">${(sw.res||[]).map((r,k)=>`<article>${board(r.items)}<p class="why">${esc(r.why)}</p><div class="row"><button class="btn ghost" type="button" data-try="${k}" style="flex:1">Try on</button><button class="btn ghost" type="button" data-save="${k}" style="flex:1">Save</button><button class="btn" type="button" data-wear="${k}" style="flex:1">Wear today</button></div></article>`).join('')}${sw.res&&!sw.res.length?'<p class="note">Nothing fits that yet. Try tagging more pieces for this occasion.</p>':''}</div>`;
  v.querySelectorAll('#w [data-v]').forEach(b=>b.onclick=()=>{sw.wx=b.dataset.v;sw.res=null;rSuggest()});
  $('#rn').onclick=()=>{sw.rain=!sw.rain;sw.res=null;rSuggest()};
  v.querySelectorAll('#o [data-v]').forEach(b=>b.onclick=()=>{sw.occ=b.dataset.v;sw.res=null;rSuggest()});
@@ -335,7 +336,7 @@ async function liveWeather(){if(!settings.place)return toast('Add your suburb in
 /* ---------- backup ---------- */
 function rMore(){const v=$('#view');const n=items.length,m=outfits.length;
  v.innerHTML=`<section class="more">
- <p>${n} piece${n===1?'':'s'}, ${m} outfit${m===1?'':'s'} and your avatar photos, stored only in Safari on this phone. Nothing is uploaded anywhere.</p><p class="note" id="st"></p>
+ <p>${n} piece${n===1?'':'s'}, ${m} outfit${m===1?'':'s'}${Object.values(avatar).some(Boolean)?' and your avatar photos':''}, stored only in Safari on this phone. Nothing is uploaded anywhere.</p><p class="note" id="st"></p>
  <h2>Back up</h2><p>If you clear Safari's website data, or delete this app from your Home Screen, the closet is erased. Save a backup file now and then, for example to Files on your iPhone.</p>
  <button class="btn acc block" type="button" id="bk">Save a backup file</button>
  <h2>Restore</h2><p>Load a backup file. Pieces and outfits in it are added back; nothing here is deleted.</p>

@@ -310,7 +310,7 @@ function why(set){const p=[];const{wx,rain}=sw;
 function rSuggest(){const v=$('#view');
  if(!items.some(i=>['top','bottom','dress'].includes(i.cat))){v.innerHTML=`<div class="empty"><h2>Nothing to pick from yet</h2><p>Add some tops and bottoms, or a dress, and I can put outfits together.</p></div>`;return}
  v.innerHTML=`<div class="wx"><h2>What's the weather?</h2><div class="scroll" id="w">${WX.map(([k,l,d])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${sw.wx===k}">${l} <span class="note">${d}</span></button>`).join('')}</div>
- <div class="row" style="margin-top:10px"><button type="button" class="chip" id="rn" aria-pressed="${sw.rain}">Rain likely</button>${settings.liveWx?`<button type="button" class="chip" id="lw">Check today's forecast</button>`:''}</div>${sw.live?`<p class="note" style="margin:8px 0 0">${esc(sw.live)}</p>`:''}</div>
+ <div class="row" style="margin-top:10px"><button type="button" class="chip" id="rn" aria-pressed="${sw.rain}">Rain likely</button>${settings.liveWx&&!inClaude?`<button type="button" class="chip" id="lw">Check today's forecast</button>`:''}</div>${sw.live?`<p class="note" style="margin:8px 0 0">${esc(sw.live)}</p>`:''}</div>
  <label class="f">Where are you going?</label><div class="scroll" id="o">${chips(OCC.map(x=>[x,x]),[sw.occ],'v')}</div>
  <button class="btn acc block" type="button" id="go" style="margin-top:16px">${sw.res?'Show me others':'Suggest outfits'}</button>
  <div class="sug" id="sg">${(sw.res||[]).map((r,k)=>`<article>${board(r.items)}<p class="why">${esc(r.why)}</p><div class="row"><button class="btn ghost" type="button" data-try="${k}" style="flex:1">Try on</button><button class="btn ghost" type="button" data-save="${k}" style="flex:1">Save</button><button class="btn" type="button" data-wear="${k}" style="flex:1">Wear this today</button></div></article>`).join('')}${sw.res&&!sw.res.length?'<p class="note">Nothing fits that yet. Try tagging more pieces for this occasion.</p>':''}</div>`;
@@ -340,22 +340,25 @@ function rMore(){const v=$('#view');const n=items.length,m=outfits.length;
  <button class="btn acc block" type="button" id="bk">Save a backup file</button>
  <h2>Restore</h2><p>Load a backup file. Pieces and outfits in it are added back; nothing here is deleted.</p>
  <button class="btn ghost block" type="button" id="rs">Restore from a backup file</button>
- <h2>Live weather</h2>
+ ${inClaude?'':`<h2>Live weather</h2>
  <div class="toggle"><label for="lw">Check the forecast online</label><input type="checkbox" id="lw" ${settings.liveWx?'checked':''}></div>
  <p class="note">Off unless you turn it on. When on and you tap Check today's forecast, your phone sends the suburb you type below to Open-Meteo (open-meteo.com), a free weather service, which sends back today's forecast. No photos, names or closet details are sent.</p>
- <label class="f" for="pl">Your suburb or city</label><input type="text" id="pl" placeholder="e.g. Double Bay" value="${esc(settings.place)}">
+ <label class="f" for="pl">Your suburb or city</label><input type="text" id="pl" placeholder="e.g. Double Bay" value="${esc(settings.place)}">`}
  <h2>Start over</h2><button class="btn danger block" type="button" id="wipe">Erase everything on this phone</button>
  </section>`;
  storageInfo();
  $('#bk').onclick=backup;$('#rs').onclick=()=>{const f=$('#restoreIn');f.value='';f.onchange=()=>f.files[0]&&restore(f.files[0]);f.click()};
- $('#lw').onchange=async e=>{settings.liveWx=e.target.checked;await kvSet('settings',settings);toast(settings.liveWx?'Forecast button added to Suggest':'Live weather off')};
- $('#pl').onchange=async e=>{settings.place=e.target.value.trim();await kvSet('settings',settings)};
+ if($('#lw'))$('#lw').onchange=async e=>{settings.liveWx=e.target.checked;await kvSet('settings',settings);toast(settings.liveWx?'Forecast button added to Suggest':'Live weather off')};
+ if($('#pl'))$('#pl').onchange=async e=>{settings.place=e.target.value.trim();await kvSet('settings',settings)};
  $('#wipe').onclick=async()=>{if(!(await ask('Erase all pieces and outfits on this phone? This can\'t be undone unless you have a backup file.','Erase')))return;await tx('items','readwrite',s=>s.clear());await tx('outfits','readwrite',s=>s.clear());await tx('kv','readwrite',s=>s.delete('avatar'));avatar={};look=[];items=[];outfits=[];render();toast('Erased')}}
 async function storageInfo(){try{const e=await navigator.storage.estimate();const p=navigator.storage.persisted?await navigator.storage.persisted():false;$('#st').textContent=`Using about ${(e.usage/1048576).toFixed(1)} MB.`+(p?' Safari has marked this storage as kept.':'')}catch(e){}}
 async function askPersist(){try{if(navigator.storage&&navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}}
+const inClaude=!!(window.claude&&window.claude.use);let dlP=null;
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 async function backup(){try{toast('Preparing backup…');const data={app:'closet',v:1,saved:new Date().toISOString(),items:await Promise.all(items.map(async i=>({...i,img:i.img?await b64(i.img):null,imgBack:i.imgBack?await b64(i.imgBack):null}))),outfits,avatar:Object.fromEntries(await Promise.all(Object.entries(avatar).filter(([k,v])=>v).map(async([k,v])=>[k,await b64(v)])))};
- const name='closet-backup-'+today()+'.json';const file=new File([JSON.stringify(data)],name,{type:'application/json'});
+ const name='closet-backup-'+today()+'.json';const json=JSON.stringify(data);
+ if(inClaude){const dl=await (dlP||(dlP=window.claude.use('downloads').catch(()=>null)));if(!dl)return toast('Backups can\'t be saved on this page');try{await dl.save({filename:name,data:new Blob([json])});toast('Backup saved')}catch(e){toast(e&&e.code==='declined'?'Backup not saved':'Could not save the backup here')}return}
+ const file=new File([json],name,{type:'application/json'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}catch(e){toast('Backup failed: '+e.message)}}
 async function restore(f){try{const d=JSON.parse(await f.text());if(d.app!=='closet')throw new Error('not a closet backup');let n=0;
@@ -423,6 +426,7 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.datas
 $('#fab').onclick=()=>tab==='outfits'?(items.length?buildOutfit():toast('Add pieces first')):editItem();
 (async()=>{try{db=await openDB();items=await all('items');outfits=await all('outfits');settings={...settings,...(await kvGet('settings')||{})};avatar=(await kvGet('avatar'))||{};look=(await kvGet('look'))||[]}catch(e){$('#view').innerHTML='<div class="empty"><h2>Storage is turned off</h2><p>This browser won\'t let the app save anything. In Safari, turn off Private Browsing and try again.</p></div>';return}
  go('closet')})();
+if(inClaude)setTimeout(()=>{dlP=window.claude.use('downloads').catch(()=>null)},0);
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
